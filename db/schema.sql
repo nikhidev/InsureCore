@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,name text NOT NULL,role text NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,account text NOT NULL REFERENCES accounts,expires timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS products(id text PRIMARY KEY,name text NOT NULL,description text NOT NULL,premium int NOT NULL,deductible int NOT NULL,ceiling int NOT NULL,peril text NOT NULL);
+CREATE TABLE IF NOT EXISTS quotes(id uuid PRIMARY KEY,owner text NOT NULL REFERENCES accounts,product text NOT NULL REFERENCES products,premium int NOT NULL,start_on date NOT NULL,status text NOT NULL CHECK(status IN ('pending','issued')));
+CREATE TABLE IF NOT EXISTS policies(id uuid PRIMARY KEY,quote uuid UNIQUE REFERENCES quotes,owner text NOT NULL REFERENCES accounts,product text NOT NULL REFERENCES products,start_on date NOT NULL,end_on date NOT NULL CHECK(end_on>start_on),premium int NOT NULL,deductible int NOT NULL,ceiling int NOT NULL);
+CREATE TABLE IF NOT EXISTS changes(id uuid PRIMARY KEY,policy uuid NOT NULL REFERENCES policies,kind text NOT NULL CHECK(kind IN ('renewal','endorsement')),note text NOT NULL,effective date NOT NULL);
+CREATE TABLE IF NOT EXISTS claims(id uuid PRIMARY KEY,policy uuid NOT NULL REFERENCES policies,incident date NOT NULL,peril text NOT NULL,description text NOT NULL,amount int NOT NULL CHECK(amount>0),state text NOT NULL CHECK(state IN ('draft','submitted','review','approved','rejected','appealed','paid')),assigned text REFERENCES accounts,decision text,benefit int CHECK(benefit>=0),created_at timestamptz NOT NULL DEFAULT now(),decided_at timestamptz,UNIQUE(policy,incident,peril));
+CREATE TABLE IF NOT EXISTS evidence(id uuid PRIMARY KEY,claim uuid NOT NULL REFERENCES claims,name text NOT NULL,mime text NOT NULL,content bytea NOT NULL,UNIQUE(claim,name));
+CREATE TABLE IF NOT EXISTS settlements(claim uuid PRIMARY KEY REFERENCES claims,reference uuid UNIQUE NOT NULL,amount int NOT NULL CHECK(amount>=0),created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS audit(id uuid PRIMARY KEY,actor text NOT NULL REFERENCES accounts,resource uuid NOT NULL,event text NOT NULL,detail text NOT NULL DEFAULT '',created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS policies_owner ON policies(owner);
+CREATE INDEX IF NOT EXISTS claims_state ON claims(state,created_at);
+CREATE INDEX IF NOT EXISTS audit_resource ON audit(resource,created_at);
