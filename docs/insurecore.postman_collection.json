@@ -1,0 +1,359 @@
+{
+  "info": {
+    "name": "InsureCore local API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:4386/api/v1"
+    },
+    {
+      "key": "policyId",
+      "value": "54121c6b-5b84-4d82-8a29-37632e4bf182"
+    },
+    {
+      "key": "claimId",
+      "value": ""
+    },
+    {
+      "key": "quoteId",
+      "value": ""
+    },
+    {
+      "key": "fileId",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.variables.set('today', new Date().toISOString().slice(0,10));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Readiness",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ready"
+      }
+    },
+    {
+      "name": "Configuration",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/config"
+      }
+    },
+    {
+      "name": "Sign in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account\": \"holder\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Current account",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "Rotate session",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/refresh"
+      }
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "Products",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/products"
+      }
+    },
+    {
+      "name": "Quotes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/quotes"
+      }
+    },
+    {
+      "name": "Request quote",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/quotes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"product\": \"home\",\n  \"start\": \"{{today}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===201) pm.collectionVariables.set('quoteId', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issue policy",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/quotes/{{quoteId}}/issue"
+      }
+    },
+    {
+      "name": "Policies",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/policies"
+      }
+    },
+    {
+      "name": "Record policy change",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/policies/{{policyId}}/changes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kind\": \"endorsement\",\n  \"note\": \"Synthetic record\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Claims",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/claims"
+      }
+    },
+    {
+      "name": "Create draft",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"policy\": \"{{policyId}}\",\n  \"incident\": \"{{today}}\",\n  \"peril\": \"water\",\n  \"description\": \"Synthetic water damage\",\n  \"amount\": 1200000\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===201) pm.collectionVariables.set('claimId', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Evidence list",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/claims/{{claimId}}/evidence"
+      }
+    },
+    {
+      "name": "Upload evidence",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/evidence",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"incident.txt\",\n  \"content\": \"U3ludGhldGljIGV2aWRlbmNl\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===201) pm.collectionVariables.set('fileId', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download evidence",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/claims/{{claimId}}/evidence/{{fileId}}"
+      }
+    },
+    {
+      "name": "Claim transition",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/actions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"submit\"\n}"
+        }
+      }
+    },
+    {
+      "name": "assign claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/actions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"assign\"\n}"
+        }
+      }
+    },
+    {
+      "name": "approve claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/actions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"approve\",\n  \"note\": \"Synthetic review notes\"\n}"
+        }
+      }
+    },
+    {
+      "name": "reject claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/actions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"reject\",\n  \"note\": \"Synthetic review notes\"\n}"
+        }
+      }
+    },
+    {
+      "name": "appeal claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/actions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"appeal\",\n  \"note\": \"Synthetic review notes\"\n}"
+        }
+      }
+    },
+    {
+      "name": "pay claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/claims/{{claimId}}/actions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"pay\",\n  \"reference\": \"{{$guid}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Audit history",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/audit/{{claimId}}"
+      }
+    },
+    {
+      "name": "Claims analytics",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/analytics"
+      }
+    }
+  ]
+}

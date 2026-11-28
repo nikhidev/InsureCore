@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env*
+.data
+.npm-cache
+.venv
+output
+playwright-report
+test-results
+**/__pycache__
