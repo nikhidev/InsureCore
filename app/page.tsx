@@ -1,4 +1,6 @@
 'use client';
+
+import {PublicSignup} from './public-signup';
 import {FormEvent,useState} from 'react';
 import {QueryClient,QueryClientProvider,useQuery,useQueryClient} from '@tanstack/react-query';
 import {z} from 'zod';
@@ -32,6 +34,7 @@ function Workspace(){
   const cache=useQueryClient();
   const [tab,setTab]=useState<Tab>('Overview');
   const [account,setAccount]=useState('holder');
+  const [username,setUsername]=useState('');
   const [password,setPassword]=useState('');
   const [modal,setModal]=useState<'account'|'quote'|'claim'|'change'|null>(null);
   const [selected,setSelected]=useState('');
@@ -41,7 +44,7 @@ function Workspace(){
   const [detail,setDetail]=useState<string|null>(null);
   const [actionReferences,setActionReferences]=useState<Record<string,string>>({});
   const [failure,setFailure]=useState(false);
-  const config=useQuery({queryKey:['config'],queryFn:()=>request<{demo:boolean}>('/config')}).data;
+  const config=useQuery({queryKey:['config'],queryFn:()=>request<{demo:boolean;registrationEnabled:boolean}>('/config')}).data;
   const user=useQuery({queryKey:['me'],queryFn:()=>request<Account>('/auth/me').catch(()=>null)}).data;
   const role=user?.role||'';
   const policies=useQuery({queryKey:['policies',user?.id],queryFn:()=>request<Policy[]>('/policies'),enabled:!!user});
@@ -142,11 +145,15 @@ function Workspace(){
     {modal&&<dialog ref={node=>{if(node&&!node.open)node.showModal();}} onCancel={event=>{event.preventDefault();setModal(null);}} aria-labelledby="dialog-title">
       <div className="dialog-head"><h2 id="dialog-title">{{account:'Sign in',quote:'Request quote',claim:'Start a claim',change:'Record policy change'}[modal]}</h2><button className="secondary" onClick={()=>setModal(null)}>Close</button></div>
       {message&&<p className={'notice '+(failure?'error':'')} role="alert">{message}</p>}
+      {modal==='account'&&!user&&config?.registrationEnabled&&<PublicSignup busy={busy} submit={event=>submit(event,async form=>{
+        const next=await request<Account>('/auth/register','POST',{account:form.get('account'),name:form.get('name'),password:form.get('password')});
+        cache.setQueryData(['me'],next);setModal(null);navigate('Overview');return 'Signed in as '+next.name+'.';
+      })}/>}
       {modal==='account'&&<form onSubmit={event=>submit(event,async()=>{
-        const next=await request<Account>('/auth/login','POST',{account,password});
+        const next=await request<Account>('/auth/login','POST',{account:config?.registrationEnabled&&!config.demo?username:account,password});
         cache.setQueryData(['me'],next);setPassword('');setModal(null);navigate('Overview');return 'Signed in as '+next.name+'.';
       })}>
-        <label>Account<select value={account} onChange={event=>setAccount(event.target.value)}>{accounts.map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
+        {config?.registrationEnabled&&!config.demo?<label>Username<input value={username} onChange={event=>setUsername(event.target.value)} autoComplete="username" required/></label>:<label>Account<select value={account} onChange={event=>setAccount(event.target.value)}>{accounts.map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>}
         {config?.demo?<p>Choose a fictional account for the local demo.</p>:<label>Password<input type="password" value={password} onChange={event=>setPassword(event.target.value)} required/></label>}
         <div className="chips"><button className="primary" disabled={busy}>{user?'Switch account':'Sign in'}</button>
         {user&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(async()=>{await request('/auth/logout','POST');cache.setQueryData(['me'],null);setModal(null);navigate('Overview');return 'Signed out.';})}>Sign out</button>}</div>

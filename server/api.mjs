@@ -1,3 +1,4 @@
+import {publicAccounts,username} from './public-accounts.mjs';
 import express from 'express';
 import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {z,ZodError} from 'zod';
@@ -12,10 +13,10 @@ const cookieToken=req=>/(?:^|;\s*)insure_session=([\w-]{43})(?:;|$)/.exec(req.he
 const allow=(user,allowed)=>{if(!has(user,allowed))throw new Problem(403,'This action is unavailable for your role.');};
 const safeAccount=z.enum(['holder','other',...roles]);
 
-export function apiFor(db,{demo=false,secure=false,passwords={}}={}){
+export function apiFor(db,{demo=false,secure=false,passwords={},registrationEnabled=false}={}){
   const api=express();
   const cookie={httpOnly:true,secure,sameSite:'strict',path:'/',maxAge:28800000};
-  const loginAttempts=new Map();
+  const publicUsers=publicAccounts(db,Problem,'holder',registrationEnabled);
   api.disable('x-powered-by');
   api.use((req,res,next)=>{
     req.requestId=randomUUID();
@@ -43,18 +44,23 @@ export function apiFor(db,{demo=false,secure=false,passwords={}}={}){
     reply(res,user);
   }
   api.get('/ready',async(req,res)=>{await db.query('SELECT 1');reply(res,{status:'ready'});});
-  api.get('/config',(req,res)=>reply(res,{demo}));
+  api.get('/config',(req,res)=>reply(res,{demo,registrationEnabled}));
+  api.post('/auth/register',async(req,res)=>{
+    await session(req,res,await publicUsers.create(req.body));
+  });
   api.post('/auth/login',async(req,res)=>{
-    const {account,password}=z.object({account:safeAccount,password:z.string().max(128).optional()}).parse(req.body);
-    if(!demo){
-      const slot=Math.floor(Date.now()/60000),last=loginAttempts.get(account);
-      const count=last?.slot===slot?last.count+1:1;
-      loginAttempts.set(account,{slot,count});
-      if(count>12)throw new Problem(429,'Try again in a minute.');
-      const expected=Object.hasOwn(passwords,account)?passwords[account]:null;
-      if(typeof expected!=='string'||expected.length<16||!timingSafeEqual(Buffer.from(hash(expected)),Buffer.from(hash(password||''))))throw new Problem(401,'Invalid account or password.');
+    const {account,password}=z.object({account:username,password:z.string().max(128).optional()}).parse(req.body);
+    const seeded=safeAccount.safeParse(account).success;
+    if(!demo||!seeded){
+      publicUsers.limit('login:'+account,12);
+      const expected=seeded&&Object.hasOwn(passwords,account)?passwords[account]:null;
+      const verified=seeded
+        ?typeof expected==='string'&&expected.length>=16&&timingSafeEqual(Buffer.from(hash(expected)),Buffer.from(hash(password||'')))
+        :await publicUsers.verify(account,password);
+      if(!verified)throw new Problem(401,'Invalid username or password.');
     }
     const {rows}=await db.query('SELECT * FROM accounts WHERE id=$1',[account]);
+    if(!rows.length)throw new Problem(401,'Invalid username or password.');
     await session(req,res,rows[0]);
   });
   api.use(async(req,res,next)=>{

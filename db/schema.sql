@@ -1,4 +1,5 @@
 CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,name text NOT NULL,role text NOT NULL);
+CREATE TABLE IF NOT EXISTS public_credentials(account text PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, salt text NOT NULL, password_hash text NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,account text NOT NULL REFERENCES accounts,expires timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS products(id text PRIMARY KEY,name text NOT NULL,description text NOT NULL,premium int NOT NULL,deductible int NOT NULL,ceiling int NOT NULL,peril text NOT NULL);
 CREATE TABLE IF NOT EXISTS quotes(id uuid PRIMARY KEY,owner text NOT NULL REFERENCES accounts,product text NOT NULL REFERENCES products,premium int NOT NULL,start_on date NOT NULL,status text NOT NULL CHECK(status IN ('pending','issued')));
